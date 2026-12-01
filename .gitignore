@@ -1,0 +1,17 @@
+# Credentials and keys
+*.pem
+*.key
+.env
+*.csv
+credentials
+.aws/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Editors and OS
+.DS_Store
+*.swp
