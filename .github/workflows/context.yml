@@ -1,0 +1,59 @@
+name: Context and conditionals
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    env:
+      DEMO_SECRET: ${{ secrets.DEMO_SECRET }}
+    outputs:
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+    steps:
+      - name: Context values
+        run: |
+          echo "sha:        ${{ github.sha }}"
+          echo "ref_name:   ${{ github.ref_name }}"
+          echo "event:      ${{ github.event_name }}"
+          echo "run number: ${{ github.run_number }}"
+
+      - name: Compute a short SHA and write it to GITHUB_OUTPUT
+        id: meta
+        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Use the output in a later step
+        run: echo "short sha is ${{ steps.meta.outputs.short_sha }}"
+
+      - name: Only on main
+        if: github.ref_name == 'main'
+        run: echo "this is the main branch"
+
+      - name: Only on pull requests
+        if: github.event_name == 'pull_request'
+        run: echo "this is a pull request"
+
+      - name: Only when the secret exists
+        if: env.DEMO_SECRET != ''
+        run: echo "DEMO_SECRET is available in this run"
+
+      - name: Runs when the secret is missing
+        if: env.DEMO_SECRET == ''
+        run: echo "DEMO_SECRET is not available in this run"
+
+      - name: Always runs, even after a failure
+        if: always()
+        run: echo "cleanup runs regardless"
+
+  main-only:
+    needs: context
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "deploying ${{ needs.context.outputs.short_sha }}"
