@@ -1,0 +1,71 @@
+name: Jobs and data
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Python syntax
+        run: python3 -m py_compile app/app.py
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        working-directory: app
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run the tests
+        working-directory: app
+        run: python -m pytest -v
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.make.outputs.version }}
+    steps:
+      - id: make
+        run: echo "version=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: [lint, test, version]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build a release bundle
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir dist
+          cp -r app dist/
+          echo "$VERSION ${GITHUB_SHA::7}" > dist/VERSION.txt
+          tar -czf "app-$VERSION.tar.gz" dist
+      - name: Save the bundle as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-bundle
+          path: app-*.tar.gz
+          retention-days: 7
+
+  verify:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the bundle from the previous job
+        uses: actions/download-artifact@v4
+        with:
+          name: app-bundle
+      - name: Look inside it
+        run: |
+          ls -lh
+          tar -tzf app-*.tar.gz | head -15

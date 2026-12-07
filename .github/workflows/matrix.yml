@@ -1,0 +1,36 @@
+name: Matrix
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Show the Python version
+        run: python --version
+      - name: Install dependencies
+        working-directory: app
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run the tests
+        working-directory: app
+        run: python -m pytest -v
+      - name: Pretend to do slow work
+        run: sleep 30

@@ -1,0 +1,60 @@
+name: Triggers
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "app/**"
+      - ".github/workflows/triggers.yml"
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev, staging]
+        default: dev
+      debug:
+        description: Print extra detail
+        type: boolean
+        default: false
+      message:
+        description: Free text message
+        type: string
+        default: hello
+  schedule:
+    - cron: "*/15 * * * *"
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Which event started this run
+        run: |
+          echo "event: ${{ github.event_name }}"
+          echo "ref:   ${{ github.ref }}"
+          echo "actor: ${{ github.actor }}"
+
+      - name: Show the manual inputs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          echo "environment: ${{ inputs.environment }}"
+          echo "debug:       ${{ inputs.debug }}"
+          echo "message:     $MESSAGE"
+
+      - name: Show the release
+        if: github.event_name == 'release'
+        run: echo "release tag is ${{ github.event.release.tag_name }}"
+
+      - name: Show the schedule
+        if: github.event_name == 'schedule'
+        run: echo "scheduled run at $(date -u)"
