@@ -25,7 +25,7 @@ on:
         type: string
         default: hello
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7,22,37,52 * * * *"
   release:
     types: [published]
 
