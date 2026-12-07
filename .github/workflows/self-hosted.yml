@@ -1,0 +1,23 @@
+name: Self-hosted runner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  on-my-vm:
+    runs-on: [self-hosted, linux, lab-runner]
+    steps:
+      - name: Where is this job running
+        run: |
+          echo "runner name: $RUNNER_NAME"
+          hostname
+          whoami
+          uname -a
+
+      - name: Leave a file behind (self-hosted runners are not cleaned up)
+        run: |
+          echo "left by run ${{ github.run_number }}" >> "$HOME/left-behind.txt"
+          cat "$HOME/left-behind.txt"
