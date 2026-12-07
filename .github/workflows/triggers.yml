@@ -53,7 +53,7 @@ jobs:
 
       - name: Show the release
         if: github.event_name == 'release'
-        run: echo "release tag: ${{ github.event.release.tag_name }}"
+        run: echo "release tag is ${{ github.event.release.tag_name }}"
 
       - name: Show the schedule
         if: github.event_name == 'schedule'
