@@ -11,15 +11,15 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check Python syntax
         run: python3 -m py_compile app/app.py
 
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -41,7 +41,7 @@ jobs:
     needs: [lint, test, version]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build a release bundle
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -51,7 +51,7 @@ jobs:
           echo "$VERSION ${GITHUB_SHA::7}" > dist/VERSION.txt
           tar -czf "app-$VERSION.tar.gz" dist
       - name: Save the bundle as an artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-bundle
           path: app-*.tar.gz
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Get the bundle from the previous job
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: app-bundle
       - name: Look inside it
