@@ -1,0 +1,21 @@
+name: Call reusable workflow
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-311:
+    uses: ./.github/workflows/reusable-test.yml
+    with:
+      python-version: "3.11"
+    secrets:
+      api_token: ${{ secrets.API_TOKEN }}
+
+  test-312:
+    uses: ./.github/workflows/reusable-test.yml
+    with:
+      python-version: "3.12"

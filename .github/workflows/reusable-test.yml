@@ -1,0 +1,38 @@
+name: Reusable test
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: Python version to test with
+        type: string
+        required: false
+        default: "3.12"
+    secrets:
+      api_token:
+        description: Example secret passed by the caller
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      API_TOKEN: ${{ secrets.api_token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up the app with the composite action
+        uses: ./.github/actions/setup-app
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Run the tests
+        working-directory: app
+        run: python -m pytest -v
+
+      - name: Was the secret passed in
+        run: |
+          if [ -n "$API_TOKEN" ]; then echo "token received (length ${#API_TOKEN})"; else echo "no token received"; fi
