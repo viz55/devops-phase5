@@ -1,0 +1,38 @@
+name: Permissions demo
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-token:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Try to create an issue with a read-only token (expected to fail)
+        run: |
+          if gh issue create --repo "$GITHUB_REPOSITORY" --title "should fail" --body "x" 2>&1; then
+            echo "UNEXPECTED: the read-only token could write"
+            exit 1
+          else
+            echo "Denied as expected: this job has no issues permission"
+          fi
+
+  can-write-issues:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Create and close an issue (allowed)
+        run: |
+          url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "Permissions demo (safe to close)" --body "Created by a job with issues: write")
+          echo "created $url"
+          gh issue close "$url" --comment "closing the demo issue"
