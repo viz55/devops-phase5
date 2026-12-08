@@ -1,0 +1,14 @@
+# Trivy ignore list for the CI image scan.
+#
+# Policy: nothing is ignored unless a person has judged it and written the reason here.
+# Every entry needs a comment above it that says:
+#   1. why it is safe to ignore (not reachable, no fix, mitigated elsewhere),
+#   2. who decided, and when,
+#   3. an expiry date, so the decision is reviewed.
+#
+# Format: one vulnerability ID per line, with an optional expiry.
+# Example (inactive, shown only to document the format):
+# CVE-2099-0001 exp:2027-03-01
+#
+# The scan also uses --ignore-unfixed, so findings that have no available fix
+# do not fail the build. They are still visible in the JSON report artifact.

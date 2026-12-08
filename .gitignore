@@ -20,3 +20,9 @@ credentials
 __pycache__/
 .pytest_cache/
 venv/
+
+# CI and test output
+reports/
+htmlcov/
+.coverage
+trivy-report.json
