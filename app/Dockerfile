@@ -1,3 +1,11 @@
+FROM python:3.15.2-slim-bookworm AS builder
+WORKDIR /build
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt \
+ && python -m pip uninstall -y pip setuptools wheel
+
 FROM python:3.15.2-slim-bookworm
 # hadolint ignore=DL3005
 RUN apt-get update \
