@@ -22,7 +22,7 @@ jobs:
     env:
       API_TOKEN: ${{ secrets.api_token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up the app with the composite action
         uses: ./.github/actions/setup-app
