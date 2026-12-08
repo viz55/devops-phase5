@@ -1,18 +1,10 @@
-FROM python:3.15.2-slim-bookworm AS builder
-WORKDIR /build
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
- && pip uninstall -y pip
-
 FROM python:3.15.2-slim-bookworm
-# Patch OS packages (libpam, libzstd, zlib) and drop pip from the runtime image
+# hadolint ignore=DL3005
 RUN apt-get update \
- && apt-get upgrade -y \
+ && apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/* \
- && python -m pip uninstall -y pip setuptools wheel 2>/dev/null || true
-RUN useradd --system --uid 10001 --no-create-home app
+ && python -m pip uninstall -y pip setuptools wheel \
+ && useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY app.py .
