@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE_NAME: devops-phase5-app
@@ -34,7 +34,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.15"
 
       - name: Install the Python linters
         run: pip install yamllint==1.35.1 ruff==0.8.4
@@ -57,7 +57,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: app/requirements*.txt
 
@@ -174,6 +174,18 @@ jobs:
           path: trivy-report.json
           if-no-files-found: warn
 
+      - name: Save the scanned image for the publish job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save "$IMAGE_NAME:ci" -o image.tar
+
+      - name: Upload the scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanned-image
+          path: image.tar
+          retention-days: 1
+
   ci-gitleaks:
     name: ci-gitleaks
     runs-on: ubuntu-latest
@@ -191,3 +203,48 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    name: publish
+    needs: [ci-lint, ci-test, ci-build-scan, ci-gitleaks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.tags.outputs.sha_tag }}
+    steps:
+      - name: Download the image that was scanned
+        uses: actions/download-artifact@v4
+        with:
+          name: scanned-image
+
+      - name: Load the image
+        run: docker load -i image.tar
+
+      - name: Log in to GHCR with the built-in token
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push the image
+        id: tags
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          sha_tag="sha-${GITHUB_SHA::7}"
+          docker tag "$IMAGE_NAME:ci" "$repo:$sha_tag"
+          docker tag "$IMAGE_NAME:ci" "$repo:latest"
+          docker push "$repo:$sha_tag"
+          docker push "$repo:latest"
+          echo "sha_tag=$sha_tag" >> "$GITHUB_OUTPUT"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$repo:$sha_tag")
+          {
+            echo "### Published image"
+            echo "- Tag: \`$repo:$sha_tag\`"
+            echo "- Also tagged: \`$repo:latest\`"
+            echo "- Digest: \`$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
