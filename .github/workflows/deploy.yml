@@ -1,0 +1,168 @@
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: Target environment, staging or production
+        type: string
+        required: true
+      image_tag:
+        description: Image tag to deploy, for example sha-abc1234 or 1.1.0
+        type: string
+        required: true
+      expected_sha:
+        description: Commit SHA that the version endpoint must report
+        type: string
+        required: false
+        default: ""
+      require_head:
+        description: Refuse to deploy when main has a newer commit
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      notify_webhook:
+        description: Slack or Discord webhook URL
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy-${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      TARGET_ENV: ${{ inputs.environment }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      NOTIFY_WEBHOOK: ${{ secrets.notify_webhook }}
+    steps:
+      - name: Check the deploy settings
+        run: |
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_KNOWN_HOSTS DEPLOY_SSH_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set for the $TARGET_ENV environment"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Refuse to deploy an older build
+        if: inputs.require_head
+        run: |
+          head=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}" refs/heads/main | cut -f1)
+          if [ "$head" != "$EXPECTED_SHA" ]; then
+            echo "::error::main has moved on to $head, so this older build ($EXPECTED_SHA) will not be deployed"
+            exit 1
+          fi
+          echo "this commit is still the head of main"
+
+      - name: Set up SSH with a pinned host key
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          cat > "$HOME/remote" << 'SCRIPT'
+          #!/usr/bin/env bash
+          exec ssh -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "deploy@${DEPLOY_HOST}" "$*"
+          SCRIPT
+          chmod +x "$HOME/remote"
+
+      - name: Read the tag that is running now
+        id: current
+        run: |
+          previous=$("$HOME/remote" current)
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "currently deployed: $previous"
+
+      - name: Deploy the new tag (docker compose pull, then up -d)
+        id: deploy
+        run: |
+          "$HOME/remote" deploy "$IMAGE_TAG"
+
+      - name: Smoke test /health with retries
+        id: smoke
+        run: |
+          "$HOME/remote" smoke
+
+      - name: Check that /version reports this commit
+        id: verify
+        if: inputs.expected_sha != ''
+        run: |
+          body=$("$HOME/remote" version)
+          echo "$body"
+          echo "$body" | grep -q "$EXPECTED_SHA"
+
+      - name: Roll back to the previous tag
+        id: rollback
+        if: failure() && steps.deploy.outcome != 'skipped' && steps.current.outputs.previous != 'none'
+        env:
+          PREVIOUS: ${{ steps.current.outputs.previous }}
+        run: |
+          echo "::error::Deploying $IMAGE_TAG failed. Rolling back to $PREVIOUS"
+          "$HOME/remote" logs || true
+          "$HOME/remote" deploy "$PREVIOUS"
+          "$HOME/remote" smoke
+          echo "rolled_back=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deployment summary
+        if: always()
+        env:
+          PREVIOUS: ${{ steps.current.outputs.previous }}
+          ROLLED_BACK: ${{ steps.rollback.outputs.rolled_back }}
+          RESULT: ${{ job.status }}
+        run: |
+          version=$("$HOME/remote" version 2> /dev/null || echo "not available")
+          if [ "$ROLLED_BACK" = "true" ]; then
+            outcome="FAILED and rolled back to $PREVIOUS"
+          elif [ "$RESULT" = "success" ]; then
+            outcome="succeeded"
+          else
+            outcome="FAILED"
+          fi
+          {
+            echo "### Deployment to $TARGET_ENV: $outcome"
+            echo ""
+            echo "- Image tag: \`$IMAGE_TAG\`"
+            echo "- Previous tag: \`${PREVIOUS:-unknown}\`"
+            echo "- Commit: \`${EXPECTED_SHA:-not given}\`"
+            echo "- The /version endpoint answers: \`$version\`"
+            echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          ROLLED_BACK: ${{ steps.rollback.outputs.rolled_back }}
+        run: |
+          if [ -z "$NOTIFY_WEBHOOK" ]; then
+            echo "No webhook configured, skipping the notification"
+            exit 0
+          fi
+          if [ "$ROLLED_BACK" = "true" ]; then
+            label="ROLLED BACK"
+          elif [ "$RESULT" = "success" ]; then
+            label="SUCCESS"
+          else
+            label="FAILED"
+          fi
+          msg="$label: deploy of $IMAGE_TAG to $TARGET_ENV ($GITHUB_REPOSITORY) $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          payload=$(jq -n --arg c "$msg" '{content: $c, text: $c}')
+          curl -sS --fail -H "Content-Type: application/json" -d "$payload" "$NOTIFY_WEBHOOK" > /dev/null
+          echo "notification sent"
