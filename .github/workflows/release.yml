@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: promote-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - name: Check that the tag looks like a version
+        id: v
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version tag like v1.1.0"
+            exit 1
+          fi
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add the SemVer tags to the image that main already built
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          sha_tag="sha-${GITHUB_SHA::7}"
+          if ! docker buildx imagetools inspect "$repo:$sha_tag" > /dev/null; then
+            echo "::error::No image $repo:$sha_tag exists. Tag a commit that has passed the main pipeline."
+            exit 1
+          fi
+          docker buildx imagetools create --tag "$repo:$VERSION" --tag "$repo:${VERSION%.*}" "$repo:$sha_tag"
+          docker buildx imagetools inspect "$repo:$VERSION"
+
+  deploy-production:
+    name: deploy-production
+    needs: promote
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      image_tag: ${{ needs.promote.outputs.version }}
+      expected_sha: ${{ github.sha }}
+    secrets:
+      notify_webhook: ${{ secrets.NOTIFY_WEBHOOK }}
+
+  github-release:
+    name: github-release
+    needs: deploy-production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub Release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag \
+            --notes "Container image: ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME#v}"

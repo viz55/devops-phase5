@@ -250,3 +250,31 @@ jobs:
             echo "- Also tagged: \`$repo:latest\`"
             echo "- Digest: \`$digest\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-staging:
+    name: deploy-staging
+    needs: publish
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      image_tag: ${{ needs.publish.outputs.image_tag }}
+      expected_sha: ${{ github.sha }}
+      require_head: true
+    secrets:
+      notify_webhook: ${{ secrets.NOTIFY_WEBHOOK }}
+
+  deploy-production:
+    name: deploy-production
+    needs: [publish, deploy-staging]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      image_tag: ${{ needs.publish.outputs.image_tag }}
+      expected_sha: ${{ github.sha }}
+      require_head: true
+    secrets:
+      notify_webhook: ${{ secrets.NOTIFY_WEBHOOK }}

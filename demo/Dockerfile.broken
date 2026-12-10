@@ -1,0 +1,4 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+# A release that starts but cannot serve traffic: gunicorn is told to load a module that does not exist
+CMD ["--bind", "0.0.0.0:5000", "does_not_exist:app"]
