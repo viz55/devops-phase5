@@ -92,11 +92,13 @@ jobs:
 
       - name: Deploy the new tag (docker compose pull, then up -d)
         id: deploy
-        run: "$HOME/remote" deploy "$IMAGE_TAG"
+        run: |
+          "$HOME/remote" deploy "$IMAGE_TAG"
 
       - name: Smoke test /health with retries
         id: smoke
-        run: "$HOME/remote" smoke
+        run: |
+          "$HOME/remote" smoke
 
       - name: Check that /version reports this commit
         id: verify
