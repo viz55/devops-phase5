@@ -26,3 +26,5 @@ reports/
 htmlcov/
 .coverage
 trivy-report.json
+deploy/*.env
+image.tar
