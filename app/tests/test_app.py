@@ -80,3 +80,13 @@ def test_index_reports_the_serving_host(client, with_database):
 def test_index_reports_the_environment(client, with_database, monkeypatch):
     monkeypatch.setenv("APP_ENV", "testing")
     assert client.get("/").get_json()["environment"] == "testing"
+
+
+def test_version_defaults_to_unknown(client, monkeypatch):
+    monkeypatch.delenv("APP_VERSION", raising=False)
+    assert client.get("/version").get_json() == {"version": "unknown"}
+
+
+def test_version_reports_the_build_commit(client, monkeypatch):
+    monkeypatch.setenv("APP_VERSION", "abc1234")
+    assert client.get("/version").get_json() == {"version": "abc1234"}

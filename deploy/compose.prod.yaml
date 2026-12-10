@@ -1,0 +1,14 @@
+services:
+  app:
+    image: "${IMAGE_REPO}:${APP_TAG}"
+    environment:
+      APP_ENV: "${DEPLOY_ENV}"
+    ports:
+      - "127.0.0.1:${APP_PORT}:5000"
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

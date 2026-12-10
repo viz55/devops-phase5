@@ -47,3 +47,8 @@ def index():
     except Exception as exc:
         return jsonify(message=MESSAGE, served_by=hostname, environment=environment,
                        database="unavailable", error=type(exc).__name__), 503
+
+
+@app.route("/version")
+def version():
+    return jsonify(version=os.environ.get("APP_VERSION", "unknown"))

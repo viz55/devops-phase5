@@ -17,6 +17,8 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY app.py .
 ENV PATH="/opt/venv/bin:$PATH"
+ARG GIT_SHA=unknown
+ENV APP_VERSION=${GIT_SHA}
 USER 10001
 EXPOSE 5000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s \
