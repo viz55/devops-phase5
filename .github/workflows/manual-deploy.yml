@@ -27,5 +27,4 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       image_tag: ${{ inputs.image_tag }}
-    secrets:
-      notify_webhook: ${{ secrets.NOTIFY_WEBHOOK }}
+    secrets: inherit
