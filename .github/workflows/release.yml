@@ -58,8 +58,7 @@ jobs:
       environment: production
       image_tag: ${{ needs.promote.outputs.version }}
       expected_sha: ${{ github.sha }}
-    secrets:
-      notify_webhook: ${{ secrets.NOTIFY_WEBHOOK }}
+    secrets: inherit
 
   github-release:
     name: github-release
