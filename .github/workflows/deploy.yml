@@ -22,7 +22,7 @@ on:
         required: false
         default: false
     secrets:
-      notify_webhook:
+      NOTIFY_WEBHOOK:
         description: Slack or Discord webhook URL
         required: false
 
@@ -45,7 +45,7 @@ jobs:
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
       DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-      NOTIFY_WEBHOOK: ${{ secrets.notify_webhook }}
+      NOTIFY_WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK }}
     steps:
       - name: Check the deploy settings
         run: |

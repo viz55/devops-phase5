@@ -262,8 +262,7 @@ jobs:
       image_tag: ${{ needs.publish.outputs.image_tag }}
       expected_sha: ${{ github.sha }}
       require_head: true
-    secrets:
-      notify_webhook: ${{ secrets.NOTIFY_WEBHOOK }}
+    secrets: inherit
 
   deploy-production:
     name: deploy-production
@@ -276,5 +275,4 @@ jobs:
       image_tag: ${{ needs.publish.outputs.image_tag }}
       expected_sha: ${{ github.sha }}
       require_head: true
-    secrets:
-      notify_webhook: ${{ secrets.NOTIFY_WEBHOOK }}
+    secrets: inherit
