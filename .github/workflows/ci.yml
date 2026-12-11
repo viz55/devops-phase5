@@ -252,6 +252,13 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-staging:
+    name: Debug where the key is
+        run: |
+          echo "secret length: ${#DEPLOY_SSH_KEY}"
+          echo "as variable length: ${#VAR_KEY}"
+        env:
+          VAR_KEY: ${{ vars.DEPLOY_SSH_KEY }}
+
     name: deploy-staging
     needs: publish
     permissions:
